@@ -1,0 +1,232 @@
+# Digital Identity Compliance Platform
+
+A comprehensive Know Your Customer (KYC) verification system built on the Stacks blockchain that manages user identity verification across multiple compliance levels with expiration tracking, authorized verifier management, and document integrity verification for regulatory compliance.
+
+## Overview
+
+This smart contract provides a robust framework for managing digital identities with three distinct compliance tiers, automated expiration tracking, and a verifier authorization system. It's designed for applications requiring regulated identity verification such as financial services, healthcare platforms, and institutional-grade applications.
+
+## Features
+### Core Functionality
+- **Multi-Tier Compliance System**: Three levels of identity verification (Basic, Enhanced, Institutional)
+- **Automated Expiration Tracking**: Time-based validity periods with block-height precision
+- **Authorized Verifier Network**: Managed ecosystem of trusted identity verifiers
+- **Document Integrity Registry**: Cryptographic hash-based document tracking
+- **Reputation Scoring**: Performance-based verifier rating system
+- **Platform Administration**: Centralized control over system parameters and verifier authorization
+
+### Security Features
+- Role-based access control (Admin, Verifier, User)
+- Document hash validation (32-byte minimum)
+- Duplicate verification prevention
+- Expired credential detection
+- Verifier privilege level enforcement
+
+## Compliance Tiers
+### Tier 1: Basic Identity Verification
+- **Required Documents**: 1
+- **Validity Duration**: ~100 days (144,000 blocks)
+- **Use Case**: Standard personal identity verification
+- **Minimum Verifier Reputation**: 50/100
+
+### Tier 2: Enhanced Due Diligence
+- **Required Documents**: 3
+- **Validity Duration**: ~50 days (72,000 blocks)
+- **Use Case**: Comprehensive background checks
+- **Minimum Verifier Reputation**: 75/100
+
+### Tier 3: Institutional-Grade Compliance
+- **Required Documents**: 5
+- **Validity Duration**: ~25 days (36,000 blocks)
+- **Use Case**: High-value transactions and institutional requirements
+- **Minimum Verifier Reputation**: 90/100
+
+## Contract Architecture
+### Data Structures
+
+#### User Verification Records
+Stores comprehensive identity verification data:
+- Compliance tier level
+- Verification and expiration block heights
+- Verifying principal
+- Document hash reference
+- Active status flag
+- Update history and attempt tracking
+
+#### Authorized Verifiers
+Manages verifier credentials and statistics:
+- Authorization status
+- Maximum tier authorization level
+- Total verification count
+- Reputation score (0-100)
+- Authorization timestamp
+
+#### Document Registry
+Tracks document integrity and usage:
+- Associated user principal
+- Submission block height
+- Verification status
+- Usage frequency counter
+
+## Public Functions
+### Verifier Management
+
+#### `authorize-verifier`
+```clarity
+(authorize-verifier (verifier principal) (max-tier uint) (initial-reputation uint))
+```
+Grants authorization to a new identity verifier. Admin only.
+
+#### `revoke-verifier`
+```clarity
+(revoke-verifier (target-verifier principal))
+```
+Revokes verifier authorization and disables access. Admin only.
+
+#### `update-verifier-reputation`
+```clarity
+(update-verifier-reputation (target-verifier principal) (new-reputation uint))
+```
+Updates verifier reputation score (0-100). Admin only.
+
+### Identity Verification
+#### `verify-user-identity`
+```clarity
+(verify-user-identity (user principal) (requested-tier uint) (doc-hash (buff 32)))
+```
+Processes comprehensive identity verification request with full validation. Authorized verifiers only.
+
+**Validations**:
+- Platform must be enabled
+- Verifier must be active and authorized for requested tier
+- Valid compliance tier (1-3)
+- Valid 32-byte document hash
+- No active verification at same or higher tier (unless expired)
+
+#### `update-verification-status`
+```clarity
+(update-verification-status (user principal) (new-status bool))
+```
+Suspends or reactivates identity verification status. Admin or original verifier only.
+
+#### `extend-verification-period`
+```clarity
+(extend-verification-period (user principal) (additional-blocks uint))
+```
+Extends verification validity period up to 200 days maximum. Authorized verifiers only.
+
+### Platform Administration
+
+#### `set-platform-status`
+```clarity
+(set-platform-status (new-status bool))
+```
+Enables or disables all platform services. Admin only.
+
+#### `set-standard-duration`
+```clarity
+(set-standard-duration (new-duration uint))
+```
+Updates default verification duration for new verifications. Admin only.
+
+## Read-Only Functions
+### `get-user-verification`
+Returns complete verification record for a user.
+
+### `check-compliance-level`
+```clarity
+(check-compliance-level (user principal) (min-tier uint))
+```
+Verifies if user meets minimum compliance requirements (active, non-expired, sufficient tier).
+
+### `get-verifier-info`
+Retrieves verifier credentials and statistics.
+
+### `get-tier-requirements`
+Returns specifications for a specific compliance tier.
+
+### `is-verification-valid`
+Checks if user's verification is currently active and non-expired.
+
+### `get-platform-info`
+Returns comprehensive platform configuration and statistics:
+- Admin principal
+- Enabled status
+- Standard duration
+- Total verified users
+- Current and last update block heights
+
+### `get-verification-summary`
+Generates detailed verification report including:
+- User identity
+- Compliance tier
+- Active status
+- Verification and expiration blocks
+- Expiration status
+- Verifier principal
+- Remaining valid blocks
+- Last update timestamp
+- Verification attempt count
+
+### `get-document-info`
+Retrieves document registry information for a given hash.
+
+## Error Codes
+
+| Code | Constant | Description |
+|------|----------|-------------|
+| u100 | ERR-UNAUTHORIZED-ACCESS | Caller lacks platform admin privileges |
+| u101 | ERR-INSUFFICIENT-PRIVILEGES | Insufficient verifier privileges |
+| u102 | ERR-USER-NOT-REGISTERED | User has no verification record |
+| u103 | ERR-VERIFICATION-ALREADY-EXISTS | Active verification exists |
+| u104 | ERR-INVALID-COMPLIANCE-TIER | Invalid tier level specified |
+| u105 | ERR-VERIFICATION-EXPIRED | Verification period has expired |
+| u106 | ERR-INVALID-VERIFIER-CREDENTIALS | Invalid verifier principal or credentials |
+| u107 | ERR-PLATFORM-DISABLED | Platform services are disabled |
+| u108 | ERR-INVALID-DOCUMENT-HASH | Document hash validation failed |
+| u109 | ERR-VERIFICATION-NOT-ACTIVE | Verification is not active |
+| u110 | ERR-EXTENSION-EXCEEDS-LIMIT | Extension period exceeds maximum |
+
+## Usage Examples
+### Authorizing a New Verifier
+```clarity
+(contract-call? .identity-platform authorize-verifier 
+  'SP2ABC...XYZ 
+  u2  ;; Can verify up to Enhanced tier
+  u75 ;; Initial reputation score
+)
+```
+
+### Verifying User Identity
+```clarity
+(contract-call? .identity-platform verify-user-identity
+  'SP1USER...ABC
+  u1  ;; Basic tier
+  0x1234567890abcdef...  ;; 32-byte document hash
+)
+```
+
+### Checking Compliance
+```clarity
+(contract-call? .identity-platform check-compliance-level
+  'SP1USER...ABC
+  u2  ;; Requires Enhanced tier or higher
+)
+```
+
+### Extending Verification
+```clarity
+(contract-call? .identity-platform extend-verification-period
+  'SP1USER...ABC
+  u72000  ;; Add ~50 days
+)
+```
+
+## Security Considerations
+
+1. **Access Control**: All administrative functions are restricted to the contract deployer
+2. **Verifier Authorization**: Multi-level authorization system prevents privilege escalation
+3. **Document Integrity**: SHA-256 hash validation ensures document authenticity
+4. **Expiration Management**: Automated time-based credential expiration
+5. **Duplicate Prevention**: Prevents multiple active verifications at the same tier
+6. **Audit Trail**: Complete tracking of verification attempts and updates
